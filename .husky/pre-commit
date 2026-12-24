@@ -1,6 +1,7 @@
 #!/bin/sh
 
 node scripts/check-lockfile-commit.mjs || exit 1
+node scripts/check-public-hygiene.mjs --staged || exit 1
 
 # The check formats files in place. Which staged files it may stage again is noted before it runs, and they are staged
 # again before its result counts: a check failing elsewhere must not leave a formatted file staged whole looking partly

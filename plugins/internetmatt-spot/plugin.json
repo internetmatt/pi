@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "internetmatt.spot",
+	"version": "0.1.0",
+	"title": "Spot",
+	"description": "Domain-first workflow shell (Home, Coding, Channels, Media, Ops, Vault) with typed spots and consent-gated actions."
+}
