@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "internetmatt.slack-bridge",
+	"version": "0.1.0",
+	"title": "Slack Bridge",
+	"description": "Fail-closed Slack Code channel and OpenShell egress approval bridge with Block Kit payloads and audit log."
+}
