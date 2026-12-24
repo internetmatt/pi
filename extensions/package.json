@@ -1,0 +1,18 @@
+{
+	"name": "@internetmatt/pi-extensions",
+	"version": "0.1.0",
+	"description": "Portable, security-hardened Pi coding-agent extensions (avatar-faces, otlp-http, a2a-bridge, model-trace).",
+	"license": "MIT",
+	"type": "module",
+	"pi": {
+		"extensions": [
+			"./avatar-faces/index.mjs",
+			"./otlp-http/index.mjs",
+			"./a2a-bridge/index.mjs",
+			"./model-trace/index.mjs"
+		]
+	},
+	"scripts": {
+		"test": "node --test */index.test.mjs"
+	}
+}
