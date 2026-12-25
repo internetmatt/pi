@@ -13,6 +13,7 @@ import { catalog as context } from "./fr/context.ts";
 import { catalog as control } from "./fr/control.ts";
 import { catalog as debug } from "./fr/debug.ts";
 import { catalog as docs } from "./fr/docs.ts";
+import { catalog as durableFactory } from "./fr/durable-factory.ts";
 import { catalog as environments } from "./fr/environments.ts";
 import { catalog as files } from "./fr/files.ts";
 import { catalog as git } from "./fr/git.ts";
@@ -28,6 +29,7 @@ import { catalog as onboarding } from "./fr/onboarding.ts";
 import { pluginTexts } from "./fr/plugins.ts";
 import { catalog as ports } from "./fr/ports.ts";
 import { catalog as preferences } from "./fr/preferences.ts";
+import { catalog as projectsMcp } from "./fr/projects-mcp.ts";
 import { catalog as prompt } from "./fr/prompt.ts";
 import { catalog as providers } from "./fr/providers.ts";
 import { catalog as publicAddress } from "./fr/public-address.ts";
@@ -62,6 +64,7 @@ export const french: LanguageTexts = {
 		docs,
 		debug,
 		documents,
+		durableFactory,
 		environments,
 		files,
 		git,
@@ -75,6 +78,7 @@ export const french: LanguageTexts = {
 		htmlWidgets,
 		ports,
 		preferences,
+		projectsMcp,
 		prompt,
 		publicAddress,
 		providers,

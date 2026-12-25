@@ -52,6 +52,10 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "說明文件",
 			description: "告訴每個 Agent Pi 和 Pi Roam 是什麼，並讓 Agent 閱讀 Pi Roam 及每個外掛程式的說明文件。",
 		},
+		"pi.durable-factory": {
+			title: "Durable Factory 與本機語音",
+			description: "持久化 Gherkin 場景、Maestro/Playwright/Replay 執行、MCP 2.0 Hub 用戶端與本機對講語音。",
+		},
 		"pi.environments": {
 			title: "機器",
 			description: "機器介面、這部裝置與機器規則、機器連線，以及從機器發出的 HTTP 請求。",
@@ -109,6 +113,10 @@ export const pluginTexts: PluginTextsEntry = {
 		"pi.preferences": {
 			title: "偏好設定",
 			description: "具版本的個人設定值、其控制項，以及外掛程式在使用者設定中新增的區段。",
+		},
+		"pi.projects-mcp": {
+			title: "專案與 ReplayCore",
+			description: "探索工作區專案、檢查就緒門禁，並規劃向網站、應用程式與產品的 ReplayCore 晉升。",
 		},
 		"pi.prompt": {
 			title: "提示詞",

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pi.projects-mcp",
+	"title": "Projects & ReplayCore",
+	"description": "Discover workspace projects, inspect readiness gates, and plan ReplayCore promotions into Sites, Apps, and Products.",
+	"icon": "workspaces",
+	"requires": ["pi.mcp"]
+}

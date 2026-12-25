@@ -13,6 +13,7 @@ import { catalog as context } from "./ko/context.ts";
 import { catalog as control } from "./ko/control.ts";
 import { catalog as debug } from "./ko/debug.ts";
 import { catalog as docs } from "./ko/docs.ts";
+import { catalog as durableFactory } from "./ko/durable-factory.ts";
 import { catalog as environments } from "./ko/environments.ts";
 import { catalog as files } from "./ko/files.ts";
 import { catalog as git } from "./ko/git.ts";
@@ -28,6 +29,7 @@ import { catalog as onboarding } from "./ko/onboarding.ts";
 import { pluginTexts } from "./ko/plugins.ts";
 import { catalog as ports } from "./ko/ports.ts";
 import { catalog as preferences } from "./ko/preferences.ts";
+import { catalog as projectsMcp } from "./ko/projects-mcp.ts";
 import { catalog as prompt } from "./ko/prompt.ts";
 import { catalog as providers } from "./ko/providers.ts";
 import { catalog as publicAddress } from "./ko/public-address.ts";
@@ -62,6 +64,7 @@ export const korean: LanguageTexts = {
 		docs,
 		debug,
 		documents,
+		durableFactory,
 		environments,
 		files,
 		git,
@@ -75,6 +78,7 @@ export const korean: LanguageTexts = {
 		htmlWidgets,
 		ports,
 		preferences,
+		projectsMcp,
 		prompt,
 		publicAddress,
 		providers,
