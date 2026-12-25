@@ -13,6 +13,7 @@ import { catalog as context } from "./ja/context.ts";
 import { catalog as control } from "./ja/control.ts";
 import { catalog as debug } from "./ja/debug.ts";
 import { catalog as docs } from "./ja/docs.ts";
+import { catalog as durableFactory } from "./ja/durable-factory.ts";
 import { catalog as environments } from "./ja/environments.ts";
 import { catalog as files } from "./ja/files.ts";
 import { catalog as git } from "./ja/git.ts";
@@ -28,6 +29,7 @@ import { catalog as onboarding } from "./ja/onboarding.ts";
 import { pluginTexts } from "./ja/plugins.ts";
 import { catalog as ports } from "./ja/ports.ts";
 import { catalog as preferences } from "./ja/preferences.ts";
+import { catalog as projectsMcp } from "./ja/projects-mcp.ts";
 import { catalog as prompt } from "./ja/prompt.ts";
 import { catalog as providers } from "./ja/providers.ts";
 import { catalog as publicAddress } from "./ja/public-address.ts";
@@ -62,6 +64,7 @@ export const japanese: LanguageTexts = {
 		docs,
 		debug,
 		documents,
+		durableFactory,
 		environments,
 		files,
 		git,
@@ -75,6 +78,7 @@ export const japanese: LanguageTexts = {
 		htmlWidgets,
 		ports,
 		preferences,
+		projectsMcp,
 		prompt,
 		publicAddress,
 		providers,

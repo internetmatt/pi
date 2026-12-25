@@ -2,9 +2,9 @@
 // for them comes with a second language).
 #include "Shared.xcconfig"
 
-// The app's two variants, each defined here alone (README, "Variants"): dev, which every local build is, and public,
-// the release of the stable channel. PI_VARIANT picks one (scripts/build-app.sh passes it); the scripts read the
-// variant's names from these lines (scripts/variant.sh).
+// The app's variants, each defined here alone (README, "Variants"): dev, which every local build is, public,
+// the release of the stable channel, and spot, the Pi Spot local variant. PI_VARIANT picks one (scripts/build-app.sh
+// passes it); the scripts read the variant's names from these lines (scripts/variant.sh).
 PI_VARIANT = dev
 PI_PRODUCT_NAME_dev = Pi Roam Dev
 PI_BUNDLE_ID_dev = com.earendil.pi-roam.dev
@@ -12,6 +12,9 @@ PI_APP_ICON_dev = AppIconDev
 PI_PRODUCT_NAME_public = Pi Roam
 PI_BUNDLE_ID_public = com.earendil.pi-roam
 PI_APP_ICON_public = AppIcon
+PI_PRODUCT_NAME_spot = Pi Spot
+PI_BUNDLE_ID_spot = com.internetmatt.pi-spot
+PI_APP_ICON_spot = AppIconDev
 PRODUCT_NAME = $(PI_PRODUCT_NAME_$(PI_VARIANT))
 // The app's URL scheme too (App/Info.plist): each variant opens the deep links of its own.
 PRODUCT_BUNDLE_IDENTIFIER = $(PI_BUNDLE_ID_$(PI_VARIANT))
@@ -20,6 +23,7 @@ ASSETCATALOG_COMPILER_APPICON_NAME = $(PI_APP_ICON_$(PI_VARIANT))
 // actool makes an .icns in the app of every .icon file it is given: the other variant's stays out of the build.
 PI_OTHER_VARIANT_dev = public
 PI_OTHER_VARIANT_public = dev
+PI_OTHER_VARIANT_spot = public
 EXCLUDED_SOURCE_FILE_NAMES = $(PI_APP_ICON_$(PI_OTHER_VARIANT_$(PI_VARIANT))).icon
 // An app target is isolated to the main actor by default, as Xcode's app template sets it.
 SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor

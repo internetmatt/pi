@@ -13,6 +13,7 @@ import { catalog as context } from "./zh-Hant/context.ts";
 import { catalog as control } from "./zh-Hant/control.ts";
 import { catalog as debug } from "./zh-Hant/debug.ts";
 import { catalog as docs } from "./zh-Hant/docs.ts";
+import { catalog as durableFactory } from "./zh-Hant/durable-factory.ts";
 import { catalog as environments } from "./zh-Hant/environments.ts";
 import { catalog as files } from "./zh-Hant/files.ts";
 import { catalog as git } from "./zh-Hant/git.ts";
@@ -28,6 +29,7 @@ import { catalog as onboarding } from "./zh-Hant/onboarding.ts";
 import { pluginTexts } from "./zh-Hant/plugins.ts";
 import { catalog as ports } from "./zh-Hant/ports.ts";
 import { catalog as preferences } from "./zh-Hant/preferences.ts";
+import { catalog as projectsMcp } from "./zh-Hant/projects-mcp.ts";
 import { catalog as prompt } from "./zh-Hant/prompt.ts";
 import { catalog as providers } from "./zh-Hant/providers.ts";
 import { catalog as publicAddress } from "./zh-Hant/public-address.ts";
@@ -62,6 +64,7 @@ export const traditionalChinese: LanguageTexts = {
 		docs,
 		debug,
 		documents,
+		durableFactory,
 		environments,
 		files,
 		git,
@@ -75,6 +78,7 @@ export const traditionalChinese: LanguageTexts = {
 		htmlWidgets,
 		ports,
 		preferences,
+		projectsMcp,
 		prompt,
 		publicAddress,
 		providers,

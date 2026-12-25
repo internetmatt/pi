@@ -55,6 +55,11 @@ export const pluginTexts: PluginTextsEntry = {
 			description:
 				"모든 에이전트에게 Pi와 Pi Roam이 무엇인지 알려 주고, Pi Roam과 모든 플러그인의 문서를 읽게 합니다.",
 		},
+		"pi.durable-factory": {
+			title: "Durable Factory 및 로컬 음성",
+			description:
+				"지속 가능한 Gherkin 시나리오, Maestro/Playwright/Replay 실행, MCP 2.0 Hub 클라이언트 및 로컬 무전기 음성.",
+		},
 		"pi.environments": {
 			title: "머신",
 			description: "머신 인터페이스, 이 기기와 머신 규칙, 머신 연결, 그리고 머신에서 보내는 HTTP 요청.",
@@ -114,6 +119,11 @@ export const pluginTexts: PluginTextsEntry = {
 		"pi.preferences": {
 			title: "환경설정",
 			description: "버전이 관리되는 개인 값과 그 컨트롤, 그리고 플러그인이 사용자 설정에 추가하는 섹션.",
+		},
+		"pi.projects-mcp": {
+			title: "프로젝트 및 ReplayCore",
+			description:
+				"작업 공간 프로젝트를 탐색하고 준비 게이트를 확인하며 사이트, 앱, 제품으로의 ReplayCore 승격을 계획합니다.",
 		},
 		"pi.prompt": {
 			title: "프롬프트",

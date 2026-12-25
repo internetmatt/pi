@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pi.durable-factory",
+	"title": "Durable Factory & Local Voice",
+	"description": "Durable Gherkin scenarios, Maestro/Playwright/Replay execution, MCP 2.0 hub client, and local walkie-talkie barge-in voice.",
+	"icon": "record_voice_over",
+	"requires": ["pi.mcp"]
+}

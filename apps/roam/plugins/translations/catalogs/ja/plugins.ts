@@ -57,6 +57,11 @@ export const pluginTexts: PluginTextsEntry = {
 			description:
 				"PiとPi Roamとは何かをすべてのエージェントに伝え、Pi Roamとすべてのプラグインのドキュメントを読めるようにします。",
 		},
+		"pi.durable-factory": {
+			title: "Durable Factory & ローカル音声",
+			description:
+				"永続的な Gherkin シナリオ、Maestro/Playwright/Replay 実行、MCP 2.0 Hub クライアント、ローカル トランシーバー音声。",
+		},
 		"pi.environments": {
 			title: "マシン",
 			description:
@@ -122,6 +127,11 @@ export const pluginTexts: PluginTextsEntry = {
 		"pi.preferences": {
 			title: "環境設定",
 			description: "バージョン管理される個人の値、その操作部品、プラグインがユーザーの設定に追加するセクション。",
+		},
+		"pi.projects-mcp": {
+			title: "プロジェクト & ReplayCore",
+			description:
+				"ワークスペースのプロジェクトを検出し、準備ゲートを確認して、サイト・アプリ・製品への ReplayCore 昇格を計画します。",
 		},
 		"pi.prompt": {
 			title: "プロンプト",

@@ -19,6 +19,7 @@ import { messages as contextTools } from "@earendil-works/pi-roam/v1/context";
 import { messages as control } from "@earendil-works/pi-roam/v1/control";
 import { messages as debug } from "@earendil-works/pi-roam/v1/debug";
 import { messages as docs } from "@earendil-works/pi-roam/v1/docs";
+import { messages as durableFactory } from "@earendil-works/pi-roam/v1/durable-factory";
 import { messages as environments } from "@earendil-works/pi-roam/v1/environments";
 import { messages as files } from "@earendil-works/pi-roam/v1/files";
 import { messages as git } from "@earendil-works/pi-roam/v1/git";
@@ -32,6 +33,7 @@ import { messages as modelTools } from "@earendil-works/pi-roam/v1/model-tools";
 import { messages as onboarding } from "@earendil-works/pi-roam/v1/onboarding";
 import { messages as ports } from "@earendil-works/pi-roam/v1/ports";
 import { messages as preferences } from "@earendil-works/pi-roam/v1/preferences";
+import { messages as projectsMcp } from "@earendil-works/pi-roam/v1/projects-mcp";
 import { messages as prompt } from "@earendil-works/pi-roam/v1/prompt";
 import { messages as providers } from "@earendil-works/pi-roam/v1/providers";
 import { messages as publicAddress } from "@earendil-works/pi-roam/v1/public-address";
@@ -70,6 +72,7 @@ export const sources: readonly Source[] = [
 	{ file: "plugins/control/messages.ts", catalog: "control", messages: control },
 	{ file: "plugins/debug/messages.ts", catalog: "debug", messages: debug },
 	{ file: "plugins/docs/messages.ts", catalog: "docs", messages: docs },
+	{ file: "plugins/durable-factory/messages.ts", catalog: "durable-factory", messages: durableFactory },
 	{ file: "plugins/environments/messages.ts", catalog: "environments", messages: environments },
 	{ file: "plugins/files/messages.ts", catalog: "files", messages: files },
 	{ file: "plugins/git/messages.ts", catalog: "git", messages: git },
@@ -84,6 +87,7 @@ export const sources: readonly Source[] = [
 	{ file: "plugins/onboarding/messages.ts", catalog: "onboarding", messages: onboarding },
 	{ file: "plugins/ports/messages.ts", catalog: "ports", messages: ports },
 	{ file: "plugins/preferences/messages.ts", catalog: "preferences", messages: preferences },
+	{ file: "plugins/projects-mcp/messages.ts", catalog: "projects-mcp", messages: projectsMcp },
 	{ file: "plugins/prompt/messages.ts", catalog: "prompt", messages: prompt },
 	{ file: "plugins/providers/messages.ts", catalog: "providers", messages: providers },
 	{ file: "plugins/public-address/messages.ts", catalog: "public-address", messages: publicAddress },

@@ -60,6 +60,11 @@ export const pluginTexts: PluginTextsEntry = {
 			description:
 				"Explica a cada agente qué son Pi y Pi Roam, y le permite leer la documentación de Pi Roam y la de cada complemento.",
 		},
+		"pi.durable-factory": {
+			title: "Durable Factory y Voz Local",
+			description:
+				"Escenarios Gherkin duraderos, ejecución Maestro/Playwright/Replay, cliente MCP 2.0 Hub y voz walkie-talkie local.",
+		},
 		"pi.environments": {
 			title: "Equipos",
 			description:
@@ -132,6 +137,11 @@ export const pluginTexts: PluginTextsEntry = {
 			title: "Preferencias",
 			description:
 				"Valores personales con versiones, sus controles y las secciones que los complementos añaden a los ajustes de cada persona.",
+		},
+		"pi.projects-mcp": {
+			title: "Proyectos y ReplayCore",
+			description:
+				"Descubre proyectos, revisa puertas de preparación y planifica promociones de ReplayCore hacia Sitios, Apps y Productos.",
 		},
 		"pi.prompt": {
 			title: "Prompt",
