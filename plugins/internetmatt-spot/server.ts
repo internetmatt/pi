@@ -67,12 +67,15 @@ export default defineFacet((host) => {
 				selectDomain: async ({ domain }, ctx) => {
 					await activeDomain.update(() => domain, ctx);
 					await layout.update(() => getDomainDescriptor(domain).defaultLayout, ctx);
+					return null;
 				},
 				setLayout: async ({ layout: next }, ctx) => {
 					await layout.update(() => next, ctx);
+					return null;
 				},
 				addSpot: async (input, ctx) => {
 					await spots.update((current) => [...appendTypedSpot(current, input)], ctx);
+					return null;
 				},
 				selectSpot: async ({ id }, ctx) => {
 					let matched: Pick<TypedSpot, "id" | "domain" | "layout"> | undefined;
@@ -83,11 +86,12 @@ export default defineFacet((host) => {
 						}
 						return current;
 					}, ctx);
-					if (!matched) return;
+					if (!matched) return null;
 					const { id: spotId, domain, layout: spotLayout } = matched;
 					await selectedSpotId.update(() => spotId, ctx);
 					await activeDomain.update(() => domain, ctx);
 					await layout.update(() => spotLayout, ctx);
+					return null;
 				},
 				checkActionConsent: async ({ domain, actionId, inputKind }, ctx) => {
 					const decision = evaluateActionConsent(domain, actionId, inputKind);
@@ -101,6 +105,7 @@ export default defineFacet((host) => {
 						}),
 						ctx,
 					);
+					return null;
 				},
 			};
 		},

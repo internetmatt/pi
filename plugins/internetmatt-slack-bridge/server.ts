@@ -45,9 +45,11 @@ export default defineFacet((host) => {
 				lastAudit: () => lastAudit.value,
 				bindChannel: async (input, ctx) => {
 					await channels.update((current) => [...upsertChannelBinding(current, input)], ctx);
+					return null;
 				},
 				enqueueApproval: async (input, ctx) => {
 					await approvals.update((current) => [...enqueueEgressApproval(current, input)], ctx);
+					return null;
 				},
 				decideApproval: async (input, ctx) => {
 					let allowed = false;
@@ -68,6 +70,7 @@ export default defineFacet((host) => {
 						}),
 						ctx,
 					);
+					return null;
 				},
 			};
 		},

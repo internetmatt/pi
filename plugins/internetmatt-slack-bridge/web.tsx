@@ -122,7 +122,7 @@ function SlackBridgeBoardScreen({
 							onChange={(event) => setChannelLabel(event.target.value)}
 						/>
 						<Button
-							variant="primary"
+							hierarchy="primary"
 							onClick={() => {
 								const trimmedId = channelId.trim().toUpperCase();
 								const trimmedLabel = channelLabel.trim();
@@ -167,7 +167,7 @@ function SlackBridgeBoardScreen({
 							onChange={(event) => setTargetHost(event.target.value)}
 						/>
 						<Button
-							variant="secondary"
+							hierarchy="secondary"
 							onClick={() => {
 								const cleanHost = targetHost.trim().toLowerCase();
 								const cleanSandbox = sandboxId.trim();
@@ -203,7 +203,7 @@ function SlackBridgeBoardScreen({
 							{manage && entry.status === "pending" && (
 								<>
 									<Button
-										variant="primary"
+										hierarchy="primary"
 										onClick={() =>
 											void action.run((ctx) =>
 												manage.decideApproval(
@@ -222,7 +222,7 @@ function SlackBridgeBoardScreen({
 										{t("approveButton")}
 									</Button>
 									<Button
-										variant="secondary"
+										hierarchy="secondary"
 										onClick={() =>
 											void action.run((ctx) =>
 												manage.decideApproval(
@@ -265,7 +265,7 @@ function SlackBridgeBoardScreen({
 				</Text>
 			</Stack>
 
-			{action.error && <ErrorLine error={action.error} />}
+			{action.error && <ErrorLine text={action.error} />}
 		</Stack>
 	);
 }
