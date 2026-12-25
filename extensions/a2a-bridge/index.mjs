@@ -87,9 +87,10 @@ function sendJson(res, status, payload) {
 	res.end(JSON.stringify(payload));
 }
 
-export async function startA2aServer({
+export function createA2aRequestHandler({
 	host = "127.0.0.1",
 	port = 0,
+	getPort = () => port,
 	publicUrl,
 	token = "",
 	allowUnauthenticatedLoopback = false,
@@ -98,13 +99,7 @@ export async function startA2aServer({
 	onMessage,
 	confirmMessage,
 }) {
-	if (!isValidPort(port)) throw new Error(`Invalid A2A port: ${port}`);
-	if (!isSafePublicUrl(publicUrl)) throw new Error("A2A publicUrl must be an http(s) URL without credentials");
-	if (!token && !(allowUnauthenticatedLoopback && isLoopbackHost(host))) {
-		throw new Error("PI_A2A_TOKEN is required to start the A2A bridge");
-	}
-
-	const server = http.createServer(async (req, res) => {
+	return async (req, res) => {
 		if (!isAllowedHostHeader(req.headers.host, host)) {
 			sendJson(res, 403, { error: "forbidden_host" });
 			return;
@@ -115,8 +110,7 @@ export async function startA2aServer({
 		}
 
 		const urlPath = (req.url || "/").split("?")[0];
-		const addr = server.address();
-		const activePort = typeof addr === "object" && addr ? addr.port : port;
+		const activePort = getPort();
 		const resolvedUrl = publicUrl ? publicUrl.replace(/\/+$/, "") : `http://${host}:${activePort}`;
 
 		if (req.method === "GET" && urlPath === "/.well-known/agent.json") {
@@ -175,6 +169,44 @@ export async function startA2aServer({
 			return;
 		}
 		sendJson(res, 404, { error: "not_found" });
+	};
+}
+
+export async function startA2aServer({
+	host = "127.0.0.1",
+	port = 0,
+	publicUrl,
+	token = "",
+	allowUnauthenticatedLoopback = false,
+	name = "Pi Agent",
+	getSkills = () => [],
+	onMessage,
+	confirmMessage,
+}) {
+	if (!isValidPort(port)) throw new Error(`Invalid A2A port: ${port}`);
+	if (!isSafePublicUrl(publicUrl)) throw new Error("A2A publicUrl must be an http(s) URL without credentials");
+	if (!token && !(allowUnauthenticatedLoopback && isLoopbackHost(host))) {
+		throw new Error("PI_A2A_TOKEN is required to start the A2A bridge");
+	}
+
+	let server;
+	const handler = createA2aRequestHandler({
+		host,
+		port,
+		getPort: () => {
+			const addr = server?.address();
+			return typeof addr === "object" && addr ? addr.port : port;
+		},
+		publicUrl,
+		token,
+		allowUnauthenticatedLoopback,
+		name,
+		getSkills,
+		onMessage,
+		confirmMessage,
+	});
+	server = http.createServer((req, res) => {
+		void handler(req, res);
 	});
 
 	return new Promise((resolve, reject) => {
@@ -197,7 +229,7 @@ export async function startA2aServer({
 	});
 }
 
-export function createA2aBridgeExtension(env = process.env) {
+export function createA2aBridgeExtension(env = process.env, { serverFactory = startA2aServer } = {}) {
 	return function a2aBridgeExtension(pi) {
 		let active = null;
 
@@ -210,7 +242,7 @@ export function createA2aBridgeExtension(env = process.env) {
 			const token = overrides.token ?? env.PI_A2A_TOKEN ?? "";
 			const autoAccept = env.PI_A2A_AUTO_ACCEPT === "1";
 			const publicUrl = overrides.publicUrl || env.PI_A2A_PUBLIC_URL || undefined;
-			active = await startA2aServer({
+			active = await serverFactory({
 				host,
 				port,
 				publicUrl,

@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "internetmatt.sites",
+	"version": "0.1.0",
+	"title": "Sites",
+	"description": "Local, private, and public domain sites with scoped Backstage multiplayer, fail-closed proposals, and portable SSD import."
+}

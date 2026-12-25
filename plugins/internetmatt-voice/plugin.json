@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "internetmatt.voice",
+	"version": "0.1.0",
+	"title": "Voice",
+	"description": "Local walkie-talkie PTT, barge-in voice controller, and local Gemma lead agent console with fail-closed spoken authority."
+}
