@@ -79,7 +79,7 @@ function SpotAppView(_props: AppProps) {
 						<Button
 							key={entry.id}
 							data-spot-domain={entry.id}
-							variant={entry.id === domain ? "primary" : "secondary"}
+							hierarchy={entry.id === domain ? "primary" : "secondary"}
 							onClick={() => {
 								setDomain(entry.id);
 								setLayout(entry.defaultLayout);
@@ -93,7 +93,7 @@ function SpotAppView(_props: AppProps) {
 			</Stack>
 			<Stack direction="row" gap="small">
 				{SPOT_STAGE_LAYOUTS.map((mode) => (
-					<Button key={mode} variant={mode === layout ? "primary" : "secondary"} onClick={() => setLayout(mode)}>
+					<Button key={mode} hierarchy={mode === layout ? "primary" : "secondary"} onClick={() => setLayout(mode)}>
 						{mode}
 					</Button>
 				))}
@@ -128,7 +128,7 @@ function SpotBoardScreen({
 						<Button
 							key={entry.id}
 							data-spot-domain={entry.id}
-							variant={entry.id === activeDomain ? "primary" : "secondary"}
+							hierarchy={entry.id === activeDomain ? "primary" : "secondary"}
 							disabled={manage === undefined}
 							pending={action.pending}
 							onClick={() => manage && action.run((ctx) => manage.selectDomain({ domain: entry.id }, ctx))}
@@ -144,7 +144,7 @@ function SpotBoardScreen({
 				{SPOT_STAGE_LAYOUTS.map((mode) => (
 					<Button
 						key={mode}
-						variant={mode === layout ? "primary" : "secondary"}
+						hierarchy={mode === layout ? "primary" : "secondary"}
 						disabled={manage === undefined}
 						pending={action.pending}
 						onClick={() => manage && action.run((ctx) => manage.setLayout({ layout: mode }, ctx))}
@@ -165,7 +165,7 @@ function SpotBoardScreen({
 						{visibleSpots.map((spot) => (
 							<Button
 								key={spot.id}
-								variant={spot.id === selectedSpotId ? "primary" : "secondary"}
+								hierarchy={spot.id === selectedSpotId ? "primary" : "secondary"}
 								disabled={manage === undefined}
 								onClick={() => manage && action.run((ctx) => manage.selectSpot({ id: spot.id }, ctx))}
 							>
