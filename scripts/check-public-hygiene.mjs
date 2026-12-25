@@ -18,6 +18,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TARGET_PATHS = [
+	"GLOSSARY.md",
+	"docs",
 	"plugins",
 	"extensions",
 	"apps/roam/plugins/durable-factory",
