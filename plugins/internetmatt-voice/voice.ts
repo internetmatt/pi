@@ -137,7 +137,7 @@ export const DEFAULT_GEMMA_PROVIDERS: Readonly<Record<GemmaProviderPreset, Gemma
 	},
 	gateway: {
 		preset: "gateway",
-		baseUrl: "http://127.0.0.1:4716/v1",
+		baseUrl: "http://127.0.0.1:8000/v1",
 		model: "gemma-3-12b-it",
 		transport: "realtime-ws",
 		realtimeWsUrl: "ws://127.0.0.1:8790/v1/realtime",
