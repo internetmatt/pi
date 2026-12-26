@@ -111,7 +111,7 @@ export default function durableFactoryVoiceExtension(pi: ExtensionAPI) {
 			if (!current) {
 				return {
 					content: [{ type: "text", text: `Scenario not found: ${params.durableScenarioId}` }],
-					details: { ok: false },
+					details: { ok: false, groomRevision: undefined as number | undefined },
 				};
 			}
 			const updated = groomScenario(current, {

@@ -91,8 +91,12 @@ it("lets a Viewer read the voice console without mutating it", async () => {
 
 it("returns reduction outcome, proxies lead replies server-side, preserves playback until finishPlayback, and keeps unique turn IDs", async () => {
 	let fetchCalls = 0;
-	const mockFetch: typeof globalThis.fetch = async () => {
+	let lastPayload: { messages?: { role?: string; content?: string }[] } | null = null;
+	const mockFetch: typeof globalThis.fetch = async (_input, init) => {
 		fetchCalls += 1;
+		if (typeof init?.body === "string") {
+			lastPayload = JSON.parse(init.body) as { messages?: { role?: string; content?: string }[] };
+		}
 		return new Response(
 			JSON.stringify({ model: "gemma-3-12b-it", choices: [{ message: { content: "All systems green." } }] }),
 			{ status: 200, headers: { "content-type": "application/json" } },
@@ -121,6 +125,10 @@ it("returns reduction outcome, proxies lead replies server-side, preserves playb
 			assert.equal(lead.ok, true);
 			assert.equal(lead.reply, "All systems green.");
 			assert.equal(lead.reportedModel, "gemma-3-12b-it");
+			const sentMatches = (lastPayload?.messages ?? []).filter(
+				(m) => m.role === "user" && m.content === "check build status please",
+			);
+			assert.equal(sentMatches.length, 1);
 
 			await ref.assistantStart!({ responseId: "resp-live-1" }, ctx);
 			await until(ref.voiceState!, (s) => s === "speaking", within("speaking active", ctx));
