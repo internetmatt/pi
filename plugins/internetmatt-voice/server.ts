@@ -335,7 +335,11 @@ export function createVoiceServer(fetchImpl: typeof globalThis.fetch = globalThi
 
 						const cleanText = stripControl(text, 400);
 						const endpoint = `${urlCheck.url}/chat/completions`;
-						const payload = buildGemmaLeadRequest(curProvider, curTurns, cleanText);
+						const history =
+							curTurns.length > 0 && curTurns.at(-1)?.role === "user" && curTurns.at(-1)?.text === cleanText
+								? curTurns.slice(0, -1)
+								: curTurns;
+						const payload = buildGemmaLeadRequest(curProvider, history, cleanText);
 						try {
 							const response = await fetchImpl(endpoint, {
 								method: "POST",

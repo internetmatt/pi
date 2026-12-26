@@ -279,3 +279,32 @@ test("supports wildcard bind host with loopback, publicUrl, and allowedHosts", a
 	assert.equal(card.status, 200);
 	assert.equal(card.json.url, "http://127.0.0.1:4321/a2a");
 });
+
+test("preserves bare IPv6 bind addresses when normalizing hosts", async () => {
+	const handler = createA2aRequestHandler({
+		host: "::1",
+		port: 8787,
+		token: "test-token",
+	});
+
+	const bracketed = await invokeHandler(handler, {
+		method: "GET",
+		url: "/.well-known/agent.json",
+		headers: { host: "[::1]:8787" },
+	});
+	assert.equal(bracketed.status, 200);
+
+	const bare = await invokeHandler(handler, {
+		method: "GET",
+		url: "/.well-known/agent.json",
+		headers: { host: "::1" },
+	});
+	assert.equal(bare.status, 200);
+
+	const evil = await invokeHandler(handler, {
+		method: "GET",
+		url: "/.well-known/agent.json",
+		headers: { host: "evil.example" },
+	});
+	assert.equal(evil.status, 403);
+});

@@ -44,11 +44,12 @@ export function timingSafeBearerMatch(authHeader, expectedToken) {
 }
 
 function normalizeHostname(raw) {
-	return String(raw || "")
-		.trim()
-		.replace(/:\d+$/, "")
-		.replace(/^\[|\]$/g, "")
-		.toLowerCase();
+	const value = String(raw || "").trim().toLowerCase();
+	if (!value) return "";
+	const bracketed = value.match(/^\[([^\]]+)\](?::\d+)?$/);
+	if (bracketed) return bracketed[1];
+	if ((value.match(/:/g) || []).length > 1) return value;
+	return value.replace(/:\d+$/, "");
 }
 
 function isWildcardHost(host) {
