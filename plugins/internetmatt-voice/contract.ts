@@ -63,6 +63,7 @@ export const VoiceConsoleView = voicePlugin.view("console");
 /** A Voice Lead console holding PTT state, provider config, turn log, and provenance audit. */
 export const VoiceConsoleKind = voicePlugin.thing("console", {
 	version: 1,
+	seed: { name: "Voice Lead", input: {} },
 	make: { atLeast: editor },
 	state: {
 		voiceState: VoiceStateSchema,

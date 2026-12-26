@@ -122,6 +122,7 @@ export const SitesInternalView = sitesPlugin.view("internal");
 /** A per-Scope Sites Board holding Sites, Backstage presence, annotations, Proposals, and Admin handoffs. */
 export const SitesBoardKind = sitesPlugin.thing("board", {
 	version: 1,
+	seed: { name: "Sites", input: {} },
 	make: { atLeast: editor },
 	state: {
 		scope: ScopeSchema,

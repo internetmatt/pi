@@ -29,6 +29,7 @@ export const ProjectsCatalogView = projectsMcpPlugin.view("catalog");
 /** Global Settings Thing showing workspace projects and ReplayCore promotion plans. */
 export const ProjectsCatalogKind = projectsMcpPlugin.thing("catalog", {
 	version: 1,
+	seed: { name: "Projects MCP", input: {} },
 	make: { atLeast: editor },
 	state: {
 		projectsRoot: str(),
