@@ -22,6 +22,7 @@ export const DurableFactoryView = durableFactoryPlugin.view("config");
 /** Global Settings Thing holding switches for Durable Factory, Local Swarm, and Channel Approvals. */
 export const DurableFactoryConfigKind = durableFactoryPlugin.thing("config", {
 	version: 1,
+	seed: { name: "Durable Factory", input: {} },
 	make: { atLeast: editor },
 	state: {
 		localSwarmEnabled: bool(),

@@ -40,6 +40,7 @@ export const SpotBoardView = spotPlugin.view("board");
 /** A Spot board holding the active workflow domain, stage layout, typed spots, and consent audit. */
 export const SpotBoardKind = spotPlugin.thing("board", {
 	version: 1,
+	seed: { name: "Spot", input: {} },
 	make: { atLeast: editor },
 	state: {
 		activeDomain: DomainIdSchema,

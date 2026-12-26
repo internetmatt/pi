@@ -60,6 +60,7 @@ export const SlackBridgeView = slackBridgePlugin.view("bridge");
 /** A Slack Bridge board holding channel bindings, OpenShell egress approvals, and the last consent audit. */
 export const SlackBridgeKind = slackBridgePlugin.thing("bridge", {
 	version: 1,
+	seed: { name: "Slack Bridge", input: {} },
 	make: { atLeast: editor },
 	state: {
 		channels: arr(ChannelBindingSchema),
