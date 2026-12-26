@@ -41,6 +41,9 @@ const PIPELINE_PARAMS = Type.Object({
 		Type.Literal("runtime_verify"),
 	]),
 	spoken: Type.Optional(Type.Boolean({ description: "True if triggered from an untrusted spoken turn" })),
+	approvedScopeRevision: Type.Optional(
+		Type.String({ description: "Exact human-approved scopeRevision from /approve-stage (required for deploy and runtime_verify)" }),
+	),
 });
 
 const VOICE_PARAMS = Type.Object({
@@ -67,6 +70,11 @@ export default function durableFactoryVoiceExtension(pi: ExtensionAPI) {
 	});
 	const scenarios = new Map<string, DurableScenario>();
 	const pipeline = new DurablePipelineState();
+	const pendingApprovals = new Map<
+		string,
+		{ readonly runId: string; readonly targetRef: string; readonly stage: PipelineStage; readonly scopeRevision: string }
+	>();
+	const approvedRevisions = new Set<string>();
 	const voice = new LocalVoiceController("conversational");
 	const secretProvider = process.env.SECRET_PROVIDER === "vault" ? "vault" : "1password";
 	const peerNetwork = (
@@ -125,12 +133,28 @@ export default function durableFactoryVoiceExtension(pi: ExtensionAPI) {
 		description: "Advance build, test, deploy, or runtime_verify with HITL and spoken-authority gates.",
 		parameters: PIPELINE_PARAMS,
 		async execute(_toolCallId, params) {
+			const stage = params.stage as PipelineStage;
+			const suppliedRev = params.approvedScopeRevision?.trim() || "";
+			const approvalKey = !params.spoken && suppliedRev ? `${params.runId}::${stage}::${suppliedRev}` : "";
+			const humanConfirmed = approvalKey !== "" && approvedRevisions.has(approvalKey);
 			const result = pipeline.runStage({
 				runId: params.runId,
 				targetRef: params.targetRef,
-				stage: params.stage as PipelineStage,
+				stage,
 				authority: params.spoken ? "spoken_untrusted" : "explicit_approved",
+				approvedScopeRevision: humanConfirmed ? suppliedRev : undefined,
 			});
+			if (result.kind === "awaiting_approval") {
+				pendingApprovals.set(result.scopeRevision, {
+					runId: params.runId,
+					targetRef: params.targetRef,
+					stage,
+					scopeRevision: result.scopeRevision,
+				});
+			} else if (result.kind === "completed" && humanConfirmed) {
+				approvedRevisions.delete(approvalKey);
+				pendingApprovals.delete(suppliedRev);
+			}
 			return {
 				content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
 				details: result,
@@ -245,9 +269,45 @@ export default function durableFactoryVoiceExtension(pi: ExtensionAPI) {
 	});
 
 	pi.registerCommand("approvals", {
-		description: "Show approval gate rule for mutating actions",
+		description: "Show pending stage approvals and approval gate rule for mutating actions",
 		handler: async (_args, ctx) => {
-			ctx.ui.notify("Deploy and runtime_verify require exact scopeRevision approval from a non-voice session.", "info");
+			if (pendingApprovals.size === 0) {
+				ctx.ui.notify("Deploy and runtime_verify require exact scopeRevision approval from a non-voice session.", "info");
+				return;
+			}
+			const lines = [...pendingApprovals.values()].map(
+				(entry) =>
+					`${entry.stage} run=${entry.runId} ref=${entry.targetRef} revision=${entry.scopeRevision} -> /approve-stage ${entry.scopeRevision}`,
+			);
+			ctx.ui.notify(`Pending approvals:\n${lines.join("\n")}`, "info");
+		},
+	});
+
+	pi.registerCommand("approve-stage", {
+		description: "Approve a pending gated pipeline stage revision: /approve-stage <scopeRevision>",
+		handler: async (args, ctx) => {
+			const rev = args.trim();
+			if (!rev) {
+				ctx.ui.notify("Usage: /approve-stage <scopeRevision>", "warning");
+				return;
+			}
+			const entry = pendingApprovals.get(rev);
+			if (!entry) {
+				ctx.ui.notify(`No pending approval found for scopeRevision: ${rev}`, "warning");
+				return;
+			}
+			if (typeof ctx.ui.confirm === "function") {
+				const ok = await ctx.ui.confirm(
+					`Approve ${entry.stage}?`,
+					`run=${entry.runId} ref=${entry.targetRef} revision=${entry.scopeRevision}`,
+				);
+				if (!ok) {
+					ctx.ui.notify(`Approval cancelled for ${entry.scopeRevision}`, "info");
+					return;
+				}
+			}
+			approvedRevisions.add(`${entry.runId}::${entry.stage}::${entry.scopeRevision}`);
+			ctx.ui.notify(`Approved ${entry.stage} (${entry.runId}) scopeRevision=${entry.scopeRevision}`, "info");
 		},
 	});
 

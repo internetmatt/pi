@@ -44,15 +44,33 @@ describe("pi.projects-mcp scanner", () => {
 		assert.equal(items.length, 2);
 		assert.equal(JSON.stringify(items).includes(root), false);
 
-		const pkg = items.find((item) => item.id === "package:sample-kit");
+		const pkg = items.find((item) => item.relPath === "packages/sample-kit");
 		assert.ok(pkg);
+		assert.match(pkg.id, /^package:sample-kit-[0-9a-f]{8}$/);
 		assert.equal(pkg.stage, "ready");
 		assert.equal(pkg.readinessScore, 100);
 		assert.ok(buildPromotionSummary(pkg, "product").includes("product-release-gate"));
 
-		const site = items.find((item) => item.id === "site:demo.example");
+		const site = items.find((item) => item.relPath === "Sites/demo.example");
 		assert.ok(site);
+		assert.match(site.id, /^site:demo\.example-[0-9a-f]{8}$/);
 		assert.ok(site.missingGates.includes("public-hygiene"));
 		assert.ok(buildPromotionSummary(site, "site").includes("blocked"));
+	});
+
+	it("assigns distinct collision-resistant IDs for similarly slugged paths", () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-projects-collision-"));
+		tempDirs.push(root);
+
+		fs.mkdirSync(path.join(root, "packages", "my lib"), { recursive: true });
+		fs.mkdirSync(path.join(root, "packages", "my-lib"), { recursive: true });
+
+		const items = scanProjects(root);
+		const spaceItem = items.find((item) => item.relPath === "packages/my lib");
+		const dashItem = items.find((item) => item.relPath === "packages/my-lib");
+		assert.ok(spaceItem);
+		assert.ok(dashItem);
+		assert.notEqual(spaceItem.id, dashItem.id);
+		assert.notEqual(buildPromotionSummary(spaceItem, "app"), buildPromotionSummary(dashItem, "app"));
 	});
 });

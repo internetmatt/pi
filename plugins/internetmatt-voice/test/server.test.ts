@@ -7,7 +7,8 @@ import { BACKGROUND_CONTEXT as context, until } from "@earendil-works/pi-roam/v1
 import { type KindServer, kindServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { VoiceConsoleKind } from "../contract.ts";
 import { voicePlugin } from "../plugin.ts";
-import voiceServer from "../server.ts";
+import voiceServer, { createVoiceServer } from "../server.ts";
+import { MAX_VOICE_TURNS } from "../voice.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -81,7 +82,79 @@ it("lets a Viewer read the voice console without mutating it", async () => {
 	await k.holding(sam, k.pi, board, async (ref, ctx) => {
 		assert.equal(ref.pttDown, undefined);
 		assert.equal(ref.submitTranscript, undefined);
+		assert.equal(ref.requestLeadReply, undefined);
+		assert.equal(ref.finishPlayback, undefined);
 		assert.equal(ref.setProvider, undefined);
 		await until(ref.voiceState!, (s) => s === "idle", within("default idle state", ctx));
 	});
+});
+
+it("returns reduction outcome, proxies lead replies server-side, preserves playback until finishPlayback, and keeps unique turn IDs", async () => {
+	let fetchCalls = 0;
+	const mockFetch: typeof globalThis.fetch = async () => {
+		fetchCalls += 1;
+		return new Response(
+			JSON.stringify({ model: "gemma-3-12b-it", choices: [{ message: { content: "All systems green." } }] }),
+			{ status: 200, headers: { "content-type": "application/json" } },
+		);
+	};
+	const mk = await kindServer(
+		{ name: voicePlugin.name, root: ROOT, server: createVoiceServer(mockFetch) },
+		VoiceConsoleKind,
+		context,
+	);
+	try {
+		const sam = await mk.person("Sam");
+		const board = await mk.thingIn(mk.pi);
+		await mk.role(mk.pi, board, { kind: "person", person: sam.person }, "participant");
+		await mk.holding(sam, mk.pi, board, async (ref, ctx) => {
+			const filler = await ref.submitTranscript!({ text: "um uh" }, ctx);
+			assert.equal(filler.accepted, false);
+			assert.equal(filler.kind, "ignored_filler");
+
+			const accepted = await ref.submitTranscript!({ text: "check build status please" }, ctx);
+			assert.equal(accepted.accepted, true);
+			assert.equal(accepted.kind, "accepted");
+
+			const lead = await ref.requestLeadReply!({ text: "check build status please" }, ctx);
+			assert.equal(fetchCalls, 1);
+			assert.equal(lead.ok, true);
+			assert.equal(lead.reply, "All systems green.");
+			assert.equal(lead.reportedModel, "gemma-3-12b-it");
+
+			await ref.assistantStart!({ responseId: "resp-live-1" }, ctx);
+			await until(ref.voiceState!, (s) => s === "speaking", within("speaking active", ctx));
+			await ref.recordLeadReply!(
+				{ text: lead.reply, requestedModel: lead.requestedModel, reportedModel: lead.reportedModel },
+				ctx,
+			);
+			await until(ref.turns!, (list) => list.some((t) => t.role === "assistant"), within("reply recorded", ctx));
+			assert.equal(ref.voiceState!.value, "speaking");
+			assert.equal(ref.activeResponseId!.value, "resp-live-1");
+
+			await ref.finishPlayback!({ responseId: "resp-stale" }, ctx);
+			assert.equal(ref.voiceState!.value, "speaking");
+			assert.equal(ref.activeResponseId!.value, "resp-live-1");
+
+			await ref.finishPlayback!({ responseId: "resp-live-1" }, ctx);
+			await until(ref.voiceState!, (s) => s === "idle", within("playback finished", ctx));
+			await until(ref.activeResponseId!, (id) => id === "", within("response cleared after finish", ctx));
+
+			for (let i = 0; i < 46; i += 1) {
+				await ref.recordLeadReply!(
+					{ text: `reply ${String(i)}`, requestedModel: "gemma-3-12b-it", reportedModel: "gemma-3-12b-it" },
+					ctx,
+				);
+			}
+			await until(
+				ref.turns!,
+				(list) => list.length === MAX_VOICE_TURNS && list.at(-1)?.text === "reply 45",
+				within("capped turns", ctx),
+			);
+			const ids = new Set(ref.turns!.value.map((t) => t.id));
+			assert.equal(ids.size, MAX_VOICE_TURNS);
+		});
+	} finally {
+		await mk.close();
+	}
 });

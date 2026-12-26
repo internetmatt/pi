@@ -119,6 +119,12 @@ export class OneSeeding {
 				// A plugin reloaded during the reads: asked again of the new registrations, so the maker, the input and
 				// the schema `make` reads (at once, before its first wait) are one generation's.
 				if (!unchanged()) continue;
+				store.refuseWrite();
+				const adopted = await store.write((tx) => store.tree.adoptOne(tx, kind, workspace, by), ctx);
+				if (adopted !== undefined) {
+					this.#store.seeded(kind, adopted);
+					return adopted;
+				}
 				const made = await make(
 					store,
 					{ makes: "thing", kind, workspace, name: seed.name, input: seed.input, by },

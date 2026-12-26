@@ -97,6 +97,7 @@ function SitesBackstageScreen({
 	const { scope, sites, activeSiteId, activePath, members, sharedAnnotations, proposals, adminHandoffs, lastAudit } =
 		held.data;
 	const manage = held.can.manage;
+	const decide = held.can.decide;
 	const action = useAction(held);
 	const { t } = useMessages(messages);
 
@@ -144,12 +145,17 @@ function SitesBackstageScreen({
 								</Stack>
 							)}
 							{activeSite.renderMode === "iframe" ? (
-								<iframe
-									title={activeSite.title}
-									src={previewSrc}
-									sandbox={activeSite.sandbox.join(" ")}
-									referrerPolicy="no-referrer"
-								/>
+								<Stack gap="small">
+									<iframe
+										title={activeSite.title}
+										src={previewSrc}
+										sandbox={activeSite.sandbox.join(" ")}
+										referrerPolicy="no-referrer"
+									/>
+									<a href={previewSrc} target="_blank" rel="noopener noreferrer">
+										{t("openExternal")}: {previewSrc}
+									</a>
+								</Stack>
 							) : (
 								<Stack gap="small">
 									<Text>{t("externalFallback")}</Text>
@@ -279,13 +285,13 @@ function SitesBackstageScreen({
 									<Text>
 										{prop.id} ({prop.kind}) [{prop.status}]: {prop.summary}
 									</Text>
-									{manage && prop.status === "pending" && (
+									{decide && prop.status === "pending" && (
 										<>
 											<Button
 												hierarchy="primary"
 												onClick={() =>
 													void action.run((ctx) =>
-														manage.decideProposal(
+														decide.decideProposal(
 															{
 																id: prop.id,
 																decision: "approved",
@@ -305,7 +311,7 @@ function SitesBackstageScreen({
 												hierarchy="secondary"
 												onClick={() =>
 													void action.run((ctx) =>
-														manage.decideProposal(
+														decide.decideProposal(
 															{
 																id: prop.id,
 																decision: "denied",

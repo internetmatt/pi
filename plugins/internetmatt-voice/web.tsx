@@ -22,7 +22,6 @@ import { useRef, useState } from "react";
 import { VoiceApp, VoiceConsoleKind, VoiceConsoleView } from "./contract.ts";
 import { messages } from "./messages.ts";
 import {
-	buildGemmaLeadRequest,
 	DEFAULT_GEMMA_PROVIDERS,
 	DEFAULT_VOICE_PROVIDER,
 	formatSpokenReply,
@@ -53,12 +52,27 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 	return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
-function speakText(text: string): void {
+function makeResponseId(): string {
+	const uuid = globalThis.crypto?.randomUUID?.();
+	if (uuid) return `resp-${uuid.slice(0, 12)}`;
+	return `resp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function speakText(text: string, onDone: () => void): boolean {
 	const synth = (globalThis as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
-	if (!synth) return;
+	if (!synth) return false;
+	let settled = false;
+	const finish = () => {
+		if (settled) return;
+		settled = true;
+		onDone();
+	};
 	synth.cancel();
 	const utterance = new SpeechSynthesisUtterance(formatSpokenReply(text));
+	utterance.onend = finish;
+	utterance.onerror = finish;
 	synth.speak(utterance);
+	return true;
 }
 
 function cancelSpeech(): void {
@@ -173,50 +187,44 @@ function VoiceConsoleScreen({
 		const clean = draft.trim();
 		if (!clean) return;
 		setDraft("");
-		await action.run((ctx) => manage.submitTranscript({ text: clean }, ctx));
-
-		const payload = buildGemmaLeadRequest(provider, turns, clean);
-		const endpoint = `${provider.baseUrl.replace(/\/+$/, "")}/chat/completions`;
-		try {
-			setStatusNote(`Contacting ${provider.model} at ${endpoint}...`);
-			const response = await fetch(endpoint, {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify(payload),
-			});
-			if (!response.ok) {
-				setStatusNote(`Gemma endpoint returned HTTP ${String(response.status)}.`);
-				return;
-			}
-			const data = (await response.json()) as {
-				model?: string;
-				choices?: { message?: { content?: string } }[];
-			};
-			const reply = data.choices?.[0]?.message?.content?.trim() || "";
-			const reportedModel = typeof data.model === "string" ? data.model : "";
-			if (!reply) {
-				setStatusNote("Gemma endpoint returned an empty reply.");
-				return;
-			}
-			const respId = `resp-${String(turns.length + 1)}`;
-			await action.run((ctx) => manage.assistantStart({ responseId: respId }, ctx));
-			if (ttsEnabled) speakText(reply);
-			await action.run((ctx) =>
-				manage.recordLeadReply(
-					{
-						text: formatSpokenReply(reply),
-						requestedModel: provider.model,
-						reportedModel,
-					},
-					ctx,
-				),
-			);
-			setStatusNote("");
-		} catch {
-			setStatusNote(
-				`Could not reach ${endpoint}. Start Magnitude (\`magnitude serve\`) or MLX (\`mlx_lm.server --port 8080\`) and ensure CORS allows this origin.`,
-			);
+		const submitted = await action.run((ctx) => manage.submitTranscript({ text: clean }, ctx));
+		if (!submitted || !submitted.accepted) {
+			if (submitted?.reason) setStatusNote(submitted.reason);
+			return;
 		}
+
+		setStatusNote(`Contacting ${provider.model}...`);
+		const lead = await action.run((ctx) => manage.requestLeadReply({ text: clean }, ctx));
+		if (!lead) {
+			setStatusNote("Voice lead request failed.");
+			return;
+		}
+		if (!lead.ok) {
+			setStatusNote(lead.error || "Gemma endpoint returned an error.");
+			return;
+		}
+		const reply = formatSpokenReply(lead.reply);
+		const respId = makeResponseId();
+		await action.run((ctx) =>
+			manage.recordLeadReply(
+				{
+					text: reply,
+					requestedModel: lead.requestedModel,
+					reportedModel: lead.reportedModel,
+				},
+				ctx,
+			),
+		);
+		if (ttsEnabled) {
+			await action.run((ctx) => manage.assistantStart({ responseId: respId }, ctx));
+			const queued = speakText(reply, () => {
+				void action.run((ctx) => manage.finishPlayback({ responseId: respId }, ctx));
+			});
+			if (!queued) {
+				await action.run((ctx) => manage.finishPlayback({ responseId: respId }, ctx));
+			}
+		}
+		setStatusNote("");
 	}
 
 	return (

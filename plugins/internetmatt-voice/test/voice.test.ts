@@ -61,4 +61,9 @@ describe("voice domain", () => {
 		assert.equal(detectModelMismatch("gemma-3-12b-it", "gemma-3-12b-it"), false);
 		assert.equal(detectModelMismatch("gemma-3-12b-it", "other-model"), true);
 	});
+
+	it("keeps the neutral loopback gateway preset defaults", () => {
+		assert.equal(DEFAULT_GEMMA_PROVIDERS.gateway.baseUrl, "http://127.0.0.1:8000/v1");
+		assert.equal(DEFAULT_GEMMA_PROVIDERS.gateway.realtimeWsUrl, "ws://127.0.0.1:8790/v1/realtime");
+	});
 });

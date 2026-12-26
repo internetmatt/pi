@@ -190,10 +190,11 @@ function inspectProjectDir(
 		.toLowerCase()
 		.replace(/[^a-z0-9._-]+/g, "-")
 		.replace(/^-+|-+$/g, "")
-		.slice(0, 64);
+		.slice(0, 54);
+	const pathHash = crypto.createHash("sha256").update(relPath, "utf8").digest("hex").slice(0, 8);
 
 	return {
-		id: `${category}:${cleanSlug || "unnamed"}`.slice(0, 96),
+		id: `${category}:${cleanSlug || "unnamed"}-${pathHash}`.slice(0, 96),
 		name: name.slice(0, 96),
 		category,
 		relPath: relPath.slice(0, 160),

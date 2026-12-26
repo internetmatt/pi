@@ -25,6 +25,9 @@ export const messages = projectsMcpPlugin.messages({
 		promoteSite: "Plan Site",
 		promoteApp: "Plan App",
 		promoteProduct: "Plan Product",
+		previousPage: "Previous",
+		nextPage: "Next",
+		pageSummary: "Showing {start}-{end} of {total}",
 		planHeading: "Last Promotion Plan",
 		consentNotice:
 			"Read-only promotion planning inside Pi Spot. Spoken turns cannot mutate or approve ReplayCore promotions.",

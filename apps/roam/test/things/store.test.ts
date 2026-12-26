@@ -218,6 +218,71 @@ describe("a plugin's one thing", () => {
 		assert.deepEqual(made, [thing], "made through its making, which reached the notes");
 	});
 
+	it("adopts a pre-seed thing in Pi on reload instead of creating a duplicate", async (t) => {
+		const calls: string[] = [];
+		const preSeed = testNames.thing("upgrade-lamp", {
+			version: 1,
+			make: { atLeast: "editor" },
+			ticks: { use: { label: label("use") } },
+		});
+		const seeded = testNames.thing("upgrade-lamp", {
+			version: 1,
+			seed: { name: "Lamp", input: {} },
+			make: { atLeast: "editor" },
+			ticks: { use: { label: label("use") } },
+		});
+		const upgradePlugin = {
+			name: "upgrade-lamp",
+			facet: defineFacet((host) =>
+				thingServer(host, preSeed, {
+					implement: () => ({}),
+					making: async () => {
+						calls.push("pre");
+					},
+				}),
+			),
+		};
+		const at = await machineWorld(t, [], [upgradePlugin]);
+		await oneThing(at.w, Machine.name);
+		const sam = (await at.store.machineOwner({}, context)).person;
+		const existing = await at.store.make(
+			{
+				kind: preSeed.name,
+				name: "Existing Lamp",
+				workspace: at.pi,
+				input: {},
+				by: { kind: "person", person: sam },
+			},
+			context,
+		);
+		const rolesBefore = at.w.rows("roles").filter((row) => row.at === existing);
+		assert.equal(rolesBefore.length, 1);
+
+		await at.w.reload(
+			upgradePlugin.name,
+			context,
+			defineFacet((host) =>
+				thingServer(host, seeded, {
+					implement: () => ({}),
+					making: async () => {
+						calls.push("seeded");
+					},
+				}),
+			),
+		);
+
+		assert.equal(await oneThing(at.w, seeded.name), existing);
+		const rows = at.w.rows("things").filter((row) => row.kind === seeded.name);
+		assert.equal(rows.length, 1);
+		assert.equal(rows[0]?.fixed, 1);
+		assert.equal(rows[0]?.madeByKey, `plugin/${testNames.name}`);
+		assert.deepEqual(
+			at.w.rows("roles").filter((row) => row.at === existing),
+			rolesBefore,
+		);
+		assert.deepEqual(calls, ["pre"]);
+	});
+
 	it("is none for a kind that asks for none: `OneThing` names none of its things", async () => {
 		await store.make({ kind: Board.name, name: "b", workspace: pi, input: {}, by: BY }, context);
 		const one = await w.host.get(OneThing, { kind: Board.name }, context);
