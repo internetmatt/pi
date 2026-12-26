@@ -172,7 +172,10 @@ function SlackBridgeBoardScreen({
 								const cleanHost = targetHost.trim().toLowerCase();
 								const cleanSandbox = sandboxId.trim();
 								if (!cleanHost || !cleanSandbox) return;
-								const id = `req-${String(approvals.length + 1)}`;
+								const uuid = globalThis.crypto?.randomUUID?.();
+								const id = uuid
+									? `req-${uuid.slice(0, 12)}`
+									: `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 								void action.run((ctx) =>
 									manage.enqueueApproval(
 										{

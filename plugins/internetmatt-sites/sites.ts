@@ -317,7 +317,7 @@ export function sanitizeNavigationPath(
 	if (trimmed.length === 0 || trimmed === "/") return { ok: true, value: "/" };
 
 	const lower = trimmed.toLowerCase();
-	if (lower.startsWith("//") || /^[a-z][a-z0-9+.-]*:/.test(lower)) {
+	if (lower.startsWith("//") || trimmed.includes("\\") || /^[a-z][a-z0-9+.-]*:/.test(lower)) {
 		return { ok: false, reason: "Navigation target must be a relative path starting with '/'." };
 	}
 	if (lower.includes("%2f") || lower.includes("%5c") || lower.includes("%252f") || lower.includes("%255c")) {
@@ -325,6 +325,13 @@ export function sanitizeNavigationPath(
 	}
 	const withSlash = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 	const parsed = new URL(withSlash, "https://navigation.invalid");
+	if (
+		parsed.origin !== "https://navigation.invalid" ||
+		!parsed.pathname.startsWith("/") ||
+		parsed.pathname.startsWith("//")
+	) {
+		return { ok: false, reason: "Navigation target must stay on the site origin." };
+	}
 	const segments = withSlash.split(/[?#]/)[0]?.split("/") ?? [];
 	if (segments.some((seg) => seg === "..")) {
 		return { ok: false, reason: "Path traversal ('..') is rejected." };
@@ -341,7 +348,15 @@ export function sanitizeNavigationPath(
 	}
 	const queryStr = keptParams.toString();
 	const hashPart = site.allowHash && parsed.hash ? parsed.hash : "";
-	return { ok: true, value: `${pathPart}${queryStr ? `?${queryStr}` : ""}${hashPart}` };
+	const finalPath = `${pathPart}${queryStr ? `?${queryStr}` : ""}${hashPart}`;
+	if (
+		!finalPath.startsWith("/") ||
+		finalPath.startsWith("//") ||
+		new URL(finalPath, "https://navigation.invalid").origin !== "https://navigation.invalid"
+	) {
+		return { ok: false, reason: "Navigation target must stay on the site origin." };
+	}
+	return { ok: true, value: finalPath };
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

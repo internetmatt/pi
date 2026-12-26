@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import net from "node:net";
 import { test } from "node:test";
 import { createA2aBridgeExtension, createA2aRequestHandler, startA2aServer, timingSafeBearerMatch } from "./index.mjs";
 
@@ -168,4 +169,113 @@ test("extension queues inbound messages with deliverAs followUp", async () => {
 		await handlers.get("session_shutdown")({}, ctx);
 	}
 	assert.equal(closed, true);
+});
+
+test("handles aborted request streams gracefully without throwing", async () => {
+	const handler = createA2aRequestHandler({
+		host: "127.0.0.1",
+		port: 4321,
+		token: "test-token",
+	});
+	const req = {
+		method: "POST",
+		url: "/a2a",
+		headers: { host: "127.0.0.1:4321", authorization: "Bearer test-token", "content-type": "application/json" },
+		async *[Symbol.asyncIterator]() {
+			yield Buffer.from('{"jsonrpc":"2.0"', "utf8");
+			const err = new Error("read ECONNRESET");
+			err.code = "ECONNRESET";
+			throw err;
+		},
+	};
+	let status = 0;
+	let raw = "";
+	const res = {
+		headersSent: false,
+		writableEnded: false,
+		destroyed: false,
+		writeHead(code) {
+			status = code;
+			this.headersSent = true;
+		},
+		end(chunk) {
+			if (chunk !== undefined) raw += String(chunk);
+			this.writableEnded = true;
+		},
+	};
+	await handler(req, res);
+	assert.equal(status, 400);
+	assert.deepEqual(JSON.parse(raw), { error: "request_aborted" });
+
+	const live = await startA2aServer({ host: "127.0.0.1", port: 0, token: "test-token" });
+	try {
+		await new Promise((resolve) => {
+			const socket = net.createConnection({ host: "127.0.0.1", port: live.port }, () => {
+				socket.write(
+					`POST /a2a HTTP/1.1\r\nHost: 127.0.0.1:${live.port}\r\nAuthorization: Bearer test-token\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{"partial":`,
+				);
+				setTimeout(() => {
+					socket.destroy();
+					resolve();
+				}, 20);
+			});
+			socket.on("error", () => resolve());
+		});
+		const health = await fetch(`http://127.0.0.1:${live.port}/.well-known/agent.json`);
+		assert.equal(health.status, 200);
+	} finally {
+		await live.close();
+	}
+});
+
+test("supports wildcard bind host with loopback, publicUrl, and allowedHosts", async () => {
+	const handler = createA2aRequestHandler({
+		host: "0.0.0.0",
+		port: 4321,
+		publicUrl: "https://agent.example.test",
+		allowedHosts: ["internal.example.test:4321"],
+		token: "test-token",
+	});
+
+	const loopback = await invokeHandler(handler, {
+		method: "GET",
+		url: "/.well-known/agent.json",
+		headers: { host: "127.0.0.1:4321" },
+	});
+	assert.equal(loopback.status, 200);
+	assert.equal(loopback.json.url, "https://agent.example.test/a2a");
+
+	const pub = await invokeHandler(handler, {
+		method: "GET",
+		url: "/.well-known/agent.json",
+		headers: { host: "agent.example.test" },
+	});
+	assert.equal(pub.status, 200);
+
+	const extra = await invokeHandler(handler, {
+		method: "GET",
+		url: "/.well-known/agent.json",
+		headers: { host: "internal.example.test:4321" },
+	});
+	assert.equal(extra.status, 200);
+
+	const evil = await invokeHandler(handler, {
+		method: "GET",
+		url: "/.well-known/agent.json",
+		headers: { host: "evil.example" },
+	});
+	assert.equal(evil.status, 403);
+
+	const wildcardNoPublic = createA2aRequestHandler({
+		host: "0.0.0.0",
+		port: 4321,
+		token: "test-token",
+	});
+	const card = await invokeHandler(wildcardNoPublic, {
+		method: "GET",
+		url: "/.well-known/agent.json",
+		headers: { host: "127.0.0.1:4321" },
+	});
+	assert.equal(card.status, 200);
+	assert.equal(card.json.url, "http://127.0.0.1:4321/a2a");
 });

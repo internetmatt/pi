@@ -43,11 +43,55 @@ export function timingSafeBearerMatch(authHeader, expectedToken) {
 	return crypto.timingSafeEqual(a, b);
 }
 
-function isAllowedHostHeader(hostHeader, boundHost) {
+function normalizeHostname(raw) {
+	return String(raw || "")
+		.trim()
+		.replace(/:\d+$/, "")
+		.replace(/^\[|\]$/g, "")
+		.toLowerCase();
+}
+
+function isWildcardHost(host) {
+	const normalized = normalizeHostname(host);
+	return normalized === "" || normalized === "0.0.0.0" || normalized === "::";
+}
+
+function parseAllowedHosts(raw) {
+	if (Array.isArray(raw)) return raw.map(normalizeHostname).filter(Boolean);
+	if (typeof raw === "string") return raw.split(",").map(normalizeHostname).filter(Boolean);
+	return [];
+}
+
+function buildAllowedHostSet(boundHost, publicUrl, allowedHosts = []) {
+	const allowed = new Set();
+	if (isWildcardHost(boundHost)) {
+		for (const h of LOOPBACK_HOSTS) allowed.add(h);
+	} else {
+		const normalized = normalizeHostname(boundHost);
+		if (normalized) allowed.add(normalized);
+		if (isLoopbackHost(normalized)) {
+			for (const h of LOOPBACK_HOSTS) allowed.add(h);
+		}
+	}
+	if (publicUrl) {
+		try {
+			const parsed = new URL(publicUrl);
+			const h = normalizeHostname(parsed.hostname);
+			if (h) allowed.add(h);
+		} catch {
+			// Invalid publicUrl is rejected by startA2aServer.
+		}
+	}
+	for (const h of parseAllowedHosts(allowedHosts)) {
+		allowed.add(h);
+	}
+	return allowed;
+}
+
+function isAllowedHostHeader(hostHeader, allowedHostSet) {
 	if (!hostHeader) return false;
-	const hostname = hostHeader.replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
-	const expected = boundHost.replace(/^\[|\]$/g, "").toLowerCase();
-	return hostname === expected || (isLoopbackHost(expected) && isLoopbackHost(hostname));
+	const hostname = normalizeHostname(hostHeader);
+	return allowedHostSet.has(hostname);
 }
 
 export function buildAgentCard({ name = "Pi Agent", url, skills = [] }) {
@@ -70,10 +114,14 @@ export function buildAiCatalog({ name = "Pi Agent", url, skills = [] }) {
 async function readBoundedJson(req, maxBytes) {
 	const chunks = [];
 	let total = 0;
-	for await (const chunk of req) {
-		total += chunk.length;
-		if (total > maxBytes) return { error: "payload_too_large" };
-		chunks.push(chunk);
+	try {
+		for await (const chunk of req) {
+			total += chunk.length;
+			if (total > maxBytes) return { error: "payload_too_large" };
+			chunks.push(chunk);
+		}
+	} catch {
+		return { error: "request_aborted" };
 	}
 	try {
 		return { body: JSON.parse(Buffer.concat(chunks).toString("utf8")) };
@@ -83,6 +131,7 @@ async function readBoundedJson(req, maxBytes) {
 }
 
 function sendJson(res, status, payload) {
+	if (res.writableEnded || res.destroyed) return;
 	res.writeHead(status, { "content-type": "application/json" });
 	res.end(JSON.stringify(payload));
 }
@@ -92,6 +141,7 @@ export function createA2aRequestHandler({
 	port = 0,
 	getPort = () => port,
 	publicUrl,
+	allowedHosts = [],
 	token = "",
 	allowUnauthenticatedLoopback = false,
 	name = "Pi Agent",
@@ -99,76 +149,95 @@ export function createA2aRequestHandler({
 	onMessage,
 	confirmMessage,
 }) {
+	const allowedHostSet = buildAllowedHostSet(host, publicUrl, allowedHosts);
 	return async (req, res) => {
-		if (!isAllowedHostHeader(req.headers.host, host)) {
-			sendJson(res, 403, { error: "forbidden_host" });
-			return;
-		}
-		if (req.headers.origin) {
-			sendJson(res, 403, { error: "cross_origin_denied" });
-			return;
-		}
+		try {
+			if (!isAllowedHostHeader(req.headers.host, allowedHostSet)) {
+				sendJson(res, 403, { error: "forbidden_host" });
+				return;
+			}
+			if (req.headers.origin) {
+				sendJson(res, 403, { error: "cross_origin_denied" });
+				return;
+			}
 
-		const urlPath = (req.url || "/").split("?")[0];
-		const activePort = getPort();
-		const resolvedUrl = publicUrl ? publicUrl.replace(/\/+$/, "") : `http://${host}:${activePort}`;
+			const urlPath = (req.url || "/").split("?")[0];
+			const activePort = getPort();
+			const resolvedUrl = publicUrl
+				? publicUrl.replace(/\/+$/, "")
+				: isWildcardHost(host)
+					? `http://${req.headers.host || `127.0.0.1:${activePort}`}`
+					: `http://${host}:${activePort}`;
 
-		if (req.method === "GET" && urlPath === "/.well-known/agent.json") {
-			sendJson(res, 200, buildAgentCard({ name, url: `${resolvedUrl}/a2a`, skills: getSkills() }));
-			return;
-		}
-		if (req.method === "GET" && urlPath === "/.well-known/ai-catalog.json") {
-			sendJson(res, 200, buildAiCatalog({ name, url: `${resolvedUrl}/a2a`, skills: getSkills() }));
-			return;
-		}
-		if (req.method === "POST" && urlPath === "/a2a") {
-			const authed = token ? timingSafeBearerMatch(req.headers.authorization, token) : allowUnauthenticatedLoopback && isLoopbackHost(host);
-			if (!authed) {
-				sendJson(res, 401, { error: "unauthorized" });
+			if (req.method === "GET" && urlPath === "/.well-known/agent.json") {
+				sendJson(res, 200, buildAgentCard({ name, url: `${resolvedUrl}/a2a`, skills: getSkills() }));
 				return;
 			}
-			const contentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
-			if (contentType !== "application/json") {
-				sendJson(res, 415, { error: "unsupported_media_type" });
+			if (req.method === "GET" && urlPath === "/.well-known/ai-catalog.json") {
+				sendJson(res, 200, buildAiCatalog({ name, url: `${resolvedUrl}/a2a`, skills: getSkills() }));
 				return;
 			}
-			const parsed = await readBoundedJson(req, MAX_BODY_BYTES);
-			if (parsed.error === "payload_too_large") {
-				sendJson(res, 413, { error: "payload_too_large" });
-				return;
-			}
-			if (parsed.error) {
-				sendJson(res, 400, { error: "invalid_json" });
-				return;
-			}
-			const body = parsed.body;
-			const id = body?.id ?? null;
-			if (body?.method !== "message/send") {
-				sendJson(res, 400, { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
-				return;
-			}
-			const parts = Array.isArray(body?.params?.message?.parts) ? body.params.message.parts : [];
-			const text = parts
-				.filter((p) => p?.kind === "text" || typeof p?.text === "string")
-				.map((p) => p.text)
-				.join("\n")
-				.trim();
-			if (!text) {
-				sendJson(res, 400, { jsonrpc: "2.0", id, error: { code: -32602, message: "Missing text part" } });
-				return;
-			}
-			if (confirmMessage) {
-				const approved = await confirmMessage(text, body?.params ?? {});
-				if (!approved) {
-					sendJson(res, 403, { jsonrpc: "2.0", id, error: { code: -32001, message: "Consent denied" } });
+			if (req.method === "POST" && urlPath === "/a2a") {
+				const authed = token
+					? timingSafeBearerMatch(req.headers.authorization, token)
+					: allowUnauthenticatedLoopback && isLoopbackHost(host);
+				if (!authed) {
+					sendJson(res, 401, { error: "unauthorized" });
 					return;
 				}
+				const contentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+				if (contentType !== "application/json") {
+					sendJson(res, 415, { error: "unsupported_media_type" });
+					return;
+				}
+				const parsed = await readBoundedJson(req, MAX_BODY_BYTES);
+				if (parsed.error === "payload_too_large") {
+					sendJson(res, 413, { error: "payload_too_large" });
+					return;
+				}
+				if (parsed.error === "request_aborted") {
+					sendJson(res, 400, { error: "request_aborted" });
+					return;
+				}
+				if (parsed.error) {
+					sendJson(res, 400, { error: "invalid_json" });
+					return;
+				}
+				const body = parsed.body;
+				const id = body?.id ?? null;
+				if (body?.method !== "message/send") {
+					sendJson(res, 400, { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
+					return;
+				}
+				const parts = Array.isArray(body?.params?.message?.parts) ? body.params.message.parts : [];
+				const text = parts
+					.filter((p) => p?.kind === "text" || typeof p?.text === "string")
+					.map((p) => p.text)
+					.join("\n")
+					.trim();
+				if (!text) {
+					sendJson(res, 400, { jsonrpc: "2.0", id, error: { code: -32602, message: "Missing text part" } });
+					return;
+				}
+				if (confirmMessage) {
+					const approved = await confirmMessage(text, body?.params ?? {});
+					if (!approved) {
+						sendJson(res, 403, { jsonrpc: "2.0", id, error: { code: -32001, message: "Consent denied" } });
+						return;
+					}
+				}
+				await onMessage?.(text, body?.params ?? {});
+				sendJson(res, 200, { jsonrpc: "2.0", id, result: { status: "accepted" } });
+				return;
 			}
-			await onMessage?.(text, body?.params ?? {});
-			sendJson(res, 200, { jsonrpc: "2.0", id, result: { status: "accepted" } });
-			return;
+			sendJson(res, 404, { error: "not_found" });
+		} catch {
+			if (!res.headersSent && !res.writableEnded && !res.destroyed) {
+				sendJson(res, 500, { error: "internal_error" });
+			} else if (!res.writableEnded && !res.destroyed) {
+				res.end();
+			}
 		}
-		sendJson(res, 404, { error: "not_found" });
 	};
 }
 
@@ -176,6 +245,7 @@ export async function startA2aServer({
 	host = "127.0.0.1",
 	port = 0,
 	publicUrl,
+	allowedHosts = [],
 	token = "",
 	allowUnauthenticatedLoopback = false,
 	name = "Pi Agent",
@@ -198,6 +268,7 @@ export async function startA2aServer({
 			return typeof addr === "object" && addr ? addr.port : port;
 		},
 		publicUrl,
+		allowedHosts,
 		token,
 		allowUnauthenticatedLoopback,
 		name,
@@ -206,7 +277,9 @@ export async function startA2aServer({
 		confirmMessage,
 	});
 	server = http.createServer((req, res) => {
-		void handler(req, res);
+		void handler(req, res).catch(() => {
+			if (!res.writableEnded) res.destroy();
+		});
 	});
 
 	return new Promise((resolve, reject) => {
@@ -214,11 +287,12 @@ export async function startA2aServer({
 		server.listen(port, host, () => {
 			const addr = server.address();
 			const boundPort = typeof addr === "object" && addr ? addr.port : port;
+			const advertisedUrl = publicUrl || `http://${isWildcardHost(host) ? "127.0.0.1" : host}:${boundPort}`;
 			resolve({
 				server,
 				host,
 				port: boundPort,
-				url: publicUrl || `http://${host}:${boundPort}`,
+				url: advertisedUrl,
 				close: () =>
 					new Promise((r) => {
 						server.closeAllConnections?.();
@@ -242,10 +316,12 @@ export function createA2aBridgeExtension(env = process.env, { serverFactory = st
 			const token = overrides.token ?? env.PI_A2A_TOKEN ?? "";
 			const autoAccept = env.PI_A2A_AUTO_ACCEPT === "1";
 			const publicUrl = overrides.publicUrl || env.PI_A2A_PUBLIC_URL || undefined;
+			const allowedHosts = overrides.allowedHosts ?? parseAllowedHosts(env.PI_A2A_ALLOWED_HOSTS);
 			active = await serverFactory({
 				host,
 				port,
 				publicUrl,
+				allowedHosts,
 				token,
 				name: env.PI_A2A_NAME || "Pi Agent",
 				confirmMessage: autoAccept

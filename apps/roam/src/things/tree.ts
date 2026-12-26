@@ -399,7 +399,9 @@ export class TreeWrites {
 		return (await tx.get(this.#t.places, { thing: asThing(at) }))?.workspace ?? asWorkspace(at);
 	}
 
-	/** The thing of `kind` that `by` made, if any (a plugin's one thing: index `by_maker`). */
+	/**
+	 * The thing of `kind` that `by` made, if any (a plugin's one thing: index `by_maker`).
+	 */
 	async one(tx: Tx, kind: KindName, by: Source): Promise<ThingId | undefined> {
 		const key = sourceKey(by);
 		const mine = query(Things).where((r) => and(eq(r.madeByKey, key), eq(r.kind, kind)));
@@ -407,11 +409,38 @@ export class TreeWrites {
 	}
 
 	/**
+	 * Adopts a pre-seed live thing of `kind` living directly in `workspace` (e.g., created by a person before the kind
+	 * declared `seed`) as `by`'s fixed one thing, preserving its id, values, and existing role rows. Never adopts a
+	 * thing living in a child workspace. Returns the existing or adopted thing id, or `undefined` if none exists.
+	 */
+	async adoptOne(tx: Tx, kind: KindName, workspace: WorkspaceId, by: Source): Promise<ThingId | undefined> {
+		const existing = await this.one(tx, kind, by);
+		if (existing !== undefined) return existing;
+		let adopted: { readonly thing: ThingId; readonly madeAt: EpochMs } | undefined;
+		const liveOfKind = query(Things).where((r) => and(eq(r.kind, kind), eq(r.archivedAt, NOT_ARCHIVED)));
+		for await (const row of tx.rows(this.#t.things, liveOfKind)) {
+			const place = await tx.get(this.#t.places, { thing: row.thing });
+			if (place?.workspace !== workspace) continue;
+			if (
+				adopted === undefined ||
+				row.madeAt < adopted.madeAt ||
+				(row.madeAt === adopted.madeAt && row.thing < adopted.thing)
+			) {
+				adopted = { thing: row.thing, madeAt: row.madeAt };
+			}
+		}
+		if (adopted === undefined) return undefined;
+		tx.update(this.#t.things, { thing: adopted.thing }, { madeBy: by, madeByKey: sourceKey(by), fixed: true });
+		return adopted.thing;
+	}
+
+	/**
 	 * `make` of a kind's seeded thing, fixed in Pi (target §8: no caller removes or moves it), unless `by`
-	 * made a thing of `made.kind` meanwhile: answers the thing that stands.
+	 * made (or a pre-seed live thing in `made.workspace` can be adopted as) a thing of `made.kind` meanwhile: answers
+	 * the thing that stands.
 	 */
 	async makeOne(tx: Tx, made: Made<ThingId>): Promise<ThingId> {
-		const found = await this.one(tx, made.kind, made.by);
+		const found = await this.adoptOne(tx, made.kind, made.workspace, made.by);
 		if (found !== undefined) return found;
 		// A store write: decided here, over the caches as of its turn.
 		makeRefusal(this.#c, (kind) => this.#kinds.workspaceKind(kind), made, this.#kinds.kind(made.kind).value);

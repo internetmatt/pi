@@ -1,8 +1,8 @@
 // Server facet for `internetmatt.sites`: persists per-Scope SitesBoard state,
 // enforces fail-closed validation, Scope isolation, Proposal superseding, and Admin handoffs.
 
-import { arr, defineFacet, str } from "@earendil-works/pi-roam/v1";
-import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { arr, contribute, defineFacet, str } from "@earendil-works/pi-roam/v1";
+import { Http, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
 	BackstageAnnotationSchema,
 	BackstageMemberSchema,
@@ -21,6 +21,7 @@ import {
 	MAX_ANNOTATIONS,
 	MAX_HANDOFFS,
 	MAX_PROPOSALS,
+	type MemberKind,
 	type Scope,
 	type SiteDescriptor,
 	type SiteProposal,
@@ -95,7 +96,51 @@ const LastAudit = sitesPlugin.thingValue(SitesBoardKind, "last-audit", {
 	},
 });
 
+const BASE_FRAME_SOURCES: readonly string[] = ["http://127.0.0.1:*", "http://localhost:*"];
+
+function computePreviewFrameSources(boardSites: ReadonlyMap<string, readonly string[]>): readonly string[] {
+	const origins = new Set<string>(BASE_FRAME_SOURCES);
+	for (const list of boardSites.values()) {
+		for (const origin of list) origins.add(origin);
+	}
+	return [...origins].sort();
+}
+
+function iframeOriginsOf(list: readonly Pick<SiteDescriptor, "entryUrl" | "renderMode">[]): readonly string[] {
+	const origins = new Set<string>();
+	for (const site of list) {
+		if (site.renderMode !== "iframe") continue;
+		try {
+			origins.add(new URL(site.entryUrl).origin);
+		} catch {
+			// Skip malformed entry URLs; validation already rejects them on write.
+		}
+	}
+	return [...origins].sort();
+}
+
 export default defineFacet((host) => {
+	const boardSites = new Map<string, readonly string[]>();
+	let updatePreviewFrames = () => {};
+
+	const recordBoardSites = (boardId: string, list: readonly Pick<SiteDescriptor, "entryUrl" | "renderMode">[]) => {
+		boardSites.set(boardId, iframeOriginsOf(list));
+		updatePreviewFrames();
+	};
+
+	contribute(host, sitesPlugin.id("preview-frames"), (cspSelf) => {
+		const frameSources = cspSelf.writable<readonly string[]>(computePreviewFrameSources(boardSites));
+		updatePreviewFrames = () => {
+			frameSources.set(computePreviewFrameSources(boardSites));
+		};
+		cspSelf.contribute(
+			Http,
+			cspSelf.derive([frameSources], ([sources]) => ({
+				csp: { "frame-src": sources },
+			})),
+		);
+	});
+
 	thingServer(host, SitesBoardKind, {
 		values: [
 			ScopeVal,
@@ -109,7 +154,7 @@ export default defineFacet((host) => {
 			AdminHandoffs,
 			LastAudit,
 		],
-		implement: ({ thing, self }) => {
+		implement: ({ thing, caller, self }) => {
 			const scopeVal = ScopeVal.at(self, thing);
 			const sites = Sites.at(self, thing);
 			const activeSiteId = ActiveSiteId.at(self, thing);
@@ -120,6 +165,10 @@ export default defineFacet((host) => {
 			const proposals = Proposals.at(self, thing);
 			const adminHandoffs = AdminHandoffs.at(self, thing);
 			const lastAudit = LastAudit.at(self, thing);
+
+			self.on(sites.value, () => {
+				recordBoardSites(thing, sites.value.value);
+			});
 
 			async function readScope(ctx: Parameters<typeof scopeVal.update>[1]): Promise<Scope> {
 				let currentScope: Scope = "home";
@@ -143,17 +192,22 @@ export default defineFacet((host) => {
 				lastAudit: () => lastAudit.value,
 				configureScope: async ({ scope: nextScope }, ctx) => {
 					let siteCount = 0;
+					let nonPersonCount = 0;
 					await sites.update((current) => {
 						siteCount = current.length;
 						return current;
 					}, ctx);
-					if (siteCount > 0) {
+					await members.update((current) => {
+						nonPersonCount = current.filter((m) => m.kind !== "person").length;
+						return current;
+					}, ctx);
+					if (siteCount > 0 || nonPersonCount > 0) {
 						await lastAudit.update(
 							() => ({
 								action: "configureScope",
 								outcome: "rejected",
 								allowed: false,
-								reason: "Cannot change Scope once sites are registered on this board.",
+								reason: "Cannot change Scope once sites or non-person members exist on this board.",
 							}),
 							ctx,
 						);
@@ -176,6 +230,7 @@ export default defineFacet((host) => {
 					let ok = false;
 					let replaced = false;
 					let reason = "";
+					let nextFrameSites: readonly Pick<SiteDescriptor, "entryUrl" | "renderMode">[] = [];
 					await sites.update((current) => {
 						const result = upsertSite(current, input, boardScope, { allowVisibilityEscalation: true });
 						if (!result.ok) {
@@ -185,12 +240,20 @@ export default defineFacet((host) => {
 						ok = true;
 						replaced = result.value.replaced;
 						reason = `${replaced ? "Updated" : "Registered"} site "${input.id}" (${input.visibility}).`;
-						return result.value.sites.map((site) => ({
+						const mapped = result.value.sites.map((site) => ({
 							...site,
 							sandbox: [...site.sandbox],
 							allowQueryKeys: [...site.allowQueryKeys],
 						}));
+						nextFrameSites = mapped.map((site) => ({
+							entryUrl: site.entryUrl,
+							renderMode: site.renderMode,
+						}));
+						return mapped;
 					}, ctx);
+					if (ok) {
+						recordBoardSites(thing, nextFrameSites);
+					}
 					if (ok && replaced) {
 						await proposals.update((current) => [...supersedeSiteProposals(current, input.id)], ctx);
 					}
@@ -222,6 +285,8 @@ export default defineFacet((host) => {
 					}
 					let imported = 0;
 					let rejectedReason = "";
+					const replacedIds: string[] = [];
+					let nextFrameSites: readonly Pick<SiteDescriptor, "entryUrl" | "renderMode">[] = [];
 					await sites.update((current) => {
 						let acc: readonly SiteDescriptor[] = current;
 						for (const item of parsed.value) {
@@ -230,14 +295,22 @@ export default defineFacet((host) => {
 								rejectedReason = merged.reason;
 								return current;
 							}
+							if (merged.value.replaced) {
+								replacedIds.push(item.id);
+							}
 							acc = merged.value.sites;
 							imported += 1;
 						}
-						return acc.map((site) => ({
+						const mapped = acc.map((site) => ({
 							...site,
 							sandbox: [...site.sandbox],
 							allowQueryKeys: [...site.allowQueryKeys],
 						}));
+						nextFrameSites = mapped.map((site) => ({
+							entryUrl: site.entryUrl,
+							renderMode: site.renderMode,
+						}));
+						return mapped;
 					}, ctx);
 					if (rejectedReason) {
 						await lastAudit.update(
@@ -250,6 +323,16 @@ export default defineFacet((host) => {
 							ctx,
 						);
 						return null;
+					}
+					recordBoardSites(thing, nextFrameSites);
+					if (replacedIds.length > 0) {
+						await proposals.update((current) => {
+							let next = current;
+							for (const id of replacedIds) {
+								next = supersedeSiteProposals(next, id);
+							}
+							return [...next];
+						}, ctx);
 					}
 					await lastAudit.update(
 						() => ({
@@ -413,12 +496,19 @@ export default defineFacet((host) => {
 					return null;
 				},
 				decideProposal: async (input, ctx) => {
+					const derivedActorKind: MemberKind =
+						caller.kind === "person" ? "person" : caller.kind === "agent" ? "agent" : "session";
+					const derivedDecidedBy = caller.kind === "person" ? caller.person : caller.kind;
 					let allowed = false;
 					let reason = "";
 					type DecidedHandoff = NonNullable<ReturnType<typeof decideSiteProposal>["handoff"]>;
 					let handoff: DecidedHandoff | null = null;
 					await proposals.update((current) => {
-						const result = decideSiteProposal(current, input);
+						const result = decideSiteProposal(current, {
+							...input,
+							actorKind: derivedActorKind,
+							decidedBy: derivedDecidedBy,
+						});
 						allowed = result.allowed;
 						reason = result.reason;
 						handoff = result.handoff;

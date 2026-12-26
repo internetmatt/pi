@@ -91,6 +91,9 @@ describe("sites domain", () => {
 		assert.equal(sanitizeNavigationPath("/docs/../secret", checked.value).ok, false);
 		assert.equal(sanitizeNavigationPath("/docs%2fadmin", checked.value).ok, false);
 		assert.equal(sanitizeNavigationPath("//evil.example/x", checked.value).ok, false);
+		assert.equal(sanitizeNavigationPath("/.//other.example/path", checked.value).ok, false);
+		assert.equal(sanitizeNavigationPath("/a/..//other.example", checked.value).ok, false);
+		assert.equal(sanitizeNavigationPath("/\\other.example", checked.value).ok, false);
 		const ok = sanitizeNavigationPath("/docs?tab=api&token=leak&extra=drop#intro", checked.value);
 		assert.deepEqual(ok, { ok: true, value: "/docs?tab=api#intro" });
 	});

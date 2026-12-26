@@ -54,6 +54,23 @@ export const VoiceAuditSchema = obj({
 	reason: str({ max: 240 }),
 });
 
+/** Schema for `submitTranscript` reduction results returned to the UI. */
+export const SubmitTranscriptResultSchema = obj({
+	accepted: bool(),
+	kind: oneOf("ignored_filler", "ignored_backchannel", "ignored_non_interruptible", "barge_in", "accepted"),
+	text: str({ max: 400 }),
+	reason: str({ max: 240 }),
+});
+
+/** Schema for server-side `requestLeadReply` results (avoids browser CSP/CORS failures). */
+export const LeadReplyResultSchema = obj({
+	ok: bool(),
+	reply: str({ max: 400 }),
+	requestedModel: str({ max: 128 }),
+	reportedModel: str({ max: 128 }),
+	error: str({ max: 240 }),
+});
+
 /** Global Voice app (`internetmatt.voice.app`). */
 export const VoiceApp = voicePlugin.app("app");
 
@@ -92,10 +109,14 @@ export const VoiceConsoleKind = voicePlugin.thing("console", {
 		pttUp: method(obj({})),
 		/** Record the start of assistant speech playback for barge-in tracking. */
 		assistantStart: method(obj({ responseId: str({ max: 64 }) })),
+		/** Clear active speech playback when the given response finishes speaking. */
+		finishPlayback: method(obj({ responseId: str({ max: 64 }) })),
 		/** Immediately interrupt active speech playback and clear the response ID. */
 		interrupt: method(obj({})),
 		/** Submit a spoken transcript under filler/backchannel/barge-in and read-only-draft rules. */
-		submitTranscript: method(obj({ text: str({ max: 400 }) })),
+		submitTranscript: method(obj({ text: str({ max: 400 }) }), SubmitTranscriptResultSchema),
+		/** Request a lead reply server-side from the configured local Gemma provider. */
+		requestLeadReply: method(obj({ text: str({ max: 400 }) }), LeadReplyResultSchema),
 		/** Record a Gemma lead reply with requested/reported model provenance. */
 		recordLeadReply: method(
 			obj({
@@ -120,8 +141,10 @@ export const VoiceConsoleKind = voicePlugin.thing("console", {
 				"pttDown",
 				"pttUp",
 				"assistantStart",
+				"finishPlayback",
 				"interrupt",
 				"submitTranscript",
+				"requestLeadReply",
 				"recordLeadReply",
 			],
 			atLeast: participant,

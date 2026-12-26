@@ -349,9 +349,12 @@ export function formatSpokenReply(text: string): string {
 
 /** Append a voice turn entry and keep at most `MAX_VOICE_TURNS` entries. */
 export function appendVoiceTurn(existing: readonly VoiceTurnEntry[], entry: VoiceTurnEntry): readonly VoiceTurnEntry[] {
+	const fallbackId =
+		globalThis.crypto?.randomUUID?.()?.slice(0, 12) ??
+		`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 	const sanitized: VoiceTurnEntry = {
 		...entry,
-		id: stripControl(entry.id, 64) || `turn-${String(existing.length + 1)}`,
+		id: stripControl(entry.id, 64) || `turn-${fallbackId}`,
 		text: stripControl(entry.text, 400),
 		requestedModel: stripControl(entry.requestedModel, 128),
 		reportedModel: stripControl(entry.reportedModel, 128),

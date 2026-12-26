@@ -16,6 +16,7 @@ import { ProjectsCatalogKind, ProjectsCatalogView } from "./contract.ts";
 import { messages } from "./messages.ts";
 
 const READ_FIELDS = ["projectsRoot", "activeCategory", "projects", "lastPlanSummary"] as const;
+const PAGE_SIZE = 20;
 
 const CATEGORY_FILTERS = [
 	{ id: "all", labelKey: "categoryAll" },
@@ -50,10 +51,15 @@ function ProjectsCatalogScreen({ held }: ThingViewProps<typeof ProjectsCatalogKi
 	const action = useAction(held);
 	const { t } = useMessages(messages);
 	const [draftRoot, setDraftRoot] = useState(data.projectsRoot);
+	const [pageState, setPageState] = useState({ category: data.activeCategory, page: 0 });
 
 	const visible = data.projects.filter(
 		(item) => data.activeCategory === "all" || item.category === data.activeCategory,
 	);
+	const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+	const clampedPage = pageState.category === data.activeCategory ? Math.min(pageState.page, totalPages - 1) : 0;
+	const start = clampedPage * PAGE_SIZE;
+	const pageItems = visible.slice(start, start + PAGE_SIZE);
 
 	return (
 		<Stack gap="medium">
@@ -115,51 +121,88 @@ function ProjectsCatalogScreen({ held }: ThingViewProps<typeof ProjectsCatalogKi
 				{visible.length === 0 ? (
 					<Text>{t("emptyProjects")}</Text>
 				) : (
-					visible.slice(0, 40).map((project) => (
-						<Stack key={project.id} gap="small">
-							<Text>
-								{`${project.name} (${project.relPath}) · ${project.stage} ${project.readinessScore}/100`}
-								{project.missingGates.length > 0 ? ` · missing: ${project.missingGates.join(", ")}` : ""}
-							</Text>
+					<>
+						{pageItems.map((project) => (
+							<Stack key={project.id} gap="small">
+								<Text>
+									{`${project.name} (${project.relPath}) · ${project.stage} ${project.readinessScore}/100`}
+									{project.missingGates.length > 0 ? ` · missing: ${project.missingGates.join(", ")}` : ""}
+								</Text>
+								<Stack direction="row" gap="small">
+									<Button
+										hierarchy="secondary"
+										disabled={manage === undefined}
+										pending={action.pending}
+										onClick={() =>
+											manage &&
+											action.run((ctx) =>
+												manage.planPromotion({ projectId: project.id, target: "site" }, ctx),
+											)
+										}
+									>
+										{t("promoteSite")}
+									</Button>
+									<Button
+										hierarchy="secondary"
+										disabled={manage === undefined}
+										pending={action.pending}
+										onClick={() =>
+											manage &&
+											action.run((ctx) =>
+												manage.planPromotion({ projectId: project.id, target: "app" }, ctx),
+											)
+										}
+									>
+										{t("promoteApp")}
+									</Button>
+									<Button
+										hierarchy="secondary"
+										disabled={manage === undefined}
+										pending={action.pending}
+										onClick={() =>
+											manage &&
+											action.run((ctx) =>
+												manage.planPromotion({ projectId: project.id, target: "product" }, ctx),
+											)
+										}
+									>
+										{t("promoteProduct")}
+									</Button>
+								</Stack>
+							</Stack>
+						))}
+						{visible.length > PAGE_SIZE && (
 							<Stack direction="row" gap="small">
 								<Button
 									hierarchy="secondary"
-									disabled={manage === undefined}
-									pending={action.pending}
+									disabled={clampedPage === 0}
 									onClick={() =>
-										manage &&
-										action.run((ctx) => manage.planPromotion({ projectId: project.id, target: "site" }, ctx))
+										setPageState({ category: data.activeCategory, page: Math.max(0, clampedPage - 1) })
 									}
 								>
-									{t("promoteSite")}
+									{t("previousPage")}
 								</Button>
+								<Text>
+									{t("pageSummary")
+										.replace("{start}", String(start + 1))
+										.replace("{end}", String(Math.min(start + PAGE_SIZE, visible.length)))
+										.replace("{total}", String(visible.length))}
+								</Text>
 								<Button
 									hierarchy="secondary"
-									disabled={manage === undefined}
-									pending={action.pending}
+									disabled={clampedPage >= totalPages - 1}
 									onClick={() =>
-										manage &&
-										action.run((ctx) => manage.planPromotion({ projectId: project.id, target: "app" }, ctx))
+										setPageState({
+											category: data.activeCategory,
+											page: Math.min(totalPages - 1, clampedPage + 1),
+										})
 									}
 								>
-									{t("promoteApp")}
-								</Button>
-								<Button
-									hierarchy="secondary"
-									disabled={manage === undefined}
-									pending={action.pending}
-									onClick={() =>
-										manage &&
-										action.run((ctx) =>
-											manage.planPromotion({ projectId: project.id, target: "product" }, ctx),
-										)
-									}
-								>
-									{t("promoteProduct")}
+									{t("nextPage")}
 								</Button>
 							</Stack>
-						</Stack>
-					))
+						)}
+					</>
 				)}
 			</Stack>
 
